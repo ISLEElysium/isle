@@ -17,7 +17,7 @@ const DATA_PATH = process.env.DATA_PATH || path.join(ROOT, 'data.json');
 // $ISLE on Elysium. Staking opens the instant this is known: set ISLE_MINT, or POST /api/admin/mint (no redeploy, persisted).
 // PAUSE switch: no new stakes or bonds while paused (env DEPOSITS_PAUSED=1 or /api/admin/pause?key=…&on=1). Off by default.
 let PAUSED = process.env.DEPOSITS_PAUSED === '1';
-let ISLE_MINT = (process.env.ISLE_MINT || '').toLowerCase(), MINT_DEC = +(process.env.ISLE_DECIMALS || 18);
+let ISLE_MINT = (process.env.ISLE_MINT || '0xa5312ad9fcd4a1e6933221703cd25d98d2cf200f').toLowerCase(), MINT_DEC = +(process.env.ISLE_DECIMALS || 18);
 // staking custody: real $ISLE deposits land here (key held offline by the operator — never on this server)
 const TREASURY_WALLET = process.env.TREASURY_WALLET || '';
 const USDC = (process.env.USDC_ADDR || '0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65').toLowerCase();  // native USDC on Elysium (6 dp)

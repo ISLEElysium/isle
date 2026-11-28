@@ -8,6 +8,7 @@ In Greek myth, Elysium is the Isles of the Blessed. ISLE takes the OHM model (st
 - App: https://isleelysium.xyz/app
 - Docs: https://isleelysium.xyz/docs
 - X: https://x.com/ISLEElysium
+- $ISLE on Elysium: `0xa5312ad9fcd4a1e6933221703cd25d98d2cf200f`
 
 ## How it works
 
