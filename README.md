@@ -4,6 +4,11 @@ The (3,3) reserve currency of Elysium.
 
 In Greek myth, Elysium is the Isles of the Blessed. ISLE takes the OHM model (stake, bond, treasury) to Elysium mainnet: rebases land every five minutes, bonds are read from the chain before anything is credited, and the treasury is a single wallet anyone can check.
 
+- Site: https://isleelysium.xyz
+- App: https://isleelysium.xyz/app
+- Docs: https://isleelysium.xyz/docs
+- X: https://x.com/ISLEElysium
+
 ## How it works
 
 - **Stake.** ISLE becomes sISLE. The index steps up at every rebase, so the balance compounds without a claim.
