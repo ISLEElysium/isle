@@ -10,6 +10,7 @@
   const tok = (n) => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? commas(n, 0) : commas(n, 2);
   const pct = (n) => (n * 100).toLocaleString('en-US', { maximumFractionDigits: n < 0.01 ? 3 : 2 }) + '%';
   const apyFmt = (n) => commas(n, 0) + '%';
+  const fitApy = (el, n) => { if (!el) return; const t = apyFmt(n); el.textContent = t; if (!el.dataset.px) el.dataset.px = parseFloat(getComputedStyle(el).fontSize) || 28; const base = +el.dataset.px; el.style.fontSize = t.length > 12 ? Math.max(17, Math.round(base * 12 / t.length * 1.25)) + 'px' : ''; el.style.overflowWrap = 'anywhere'; el.style.lineHeight = t.length > 12 ? '1.15' : ''; };
   const short = (a) => a.slice(0, 6) + '…' + a.slice(-4);
   function toast(t, err) { const e = $('toast'); e.textContent = t; e.className = 'toast show' + (err ? ' err' : ''); clearTimeout(e._t); e._t = setTimeout(() => (e.className = 'toast'), 3200); }
 
@@ -82,19 +83,19 @@
   let boostLeft = 0, boostEnd = 0, lockUntil = 0;
   function renderMetrics() {
     if (!M) return;
-    $('mApy').textContent = apyFmt(M.apy);
+    fitApy($('mApy'), M.apy);
     const note = $('mApyNote'), card = $('mApy').closest('.stat');
     if (M.boost) { boostEnd = Date.now() + M.boost.secondsLeft * 1000; boostLeft = M.boost.secondsLeft; card && card.classList.add('boosting'); note.innerHTML = '⚡ APY boost · <span id="boostCd" class="cd"></span> left'; }
-    else { boostLeft = 0; card && card.classList.remove('boosting'); note.textContent = 'compounding every ' + Math.round(M.rebaseSec / 60) + ' min'; }
+    else { boostLeft = 0; card && card.classList.remove('boosting'); note.textContent = (M.apyModel && M.apyModel.mode === 'dynamic' ? 'moves with the staked supply · ' : '') + 'compounding every ' + (M.rebaseSec >= 3600 ? (M.rebaseSec === 3600 ? 'hour' : Math.round(M.rebaseSec / 3600) + ' hours') : Math.round(M.rebaseSec / 60) + ' min'); }
     $('mTreasury').textContent = money(M.treasury);
     const T = M.treasuryOnchain || {}; $('mBacking').textContent = (T.hype || 0).toFixed(2) + ' HYPE · ' + commas(T.usdc || 0, 0) + ' USDC on-chain';
     $('mPrice').textContent = '$' + px(M.price); $('mMc').textContent = 'mcap ' + money(M.marketCap);
     $('mRatio').textContent = pct(M.stakingRatio) + ' of supply';
     $('mRunway').textContent = M.runwayDays == null ? '—' : M.runwayDays >= 365 ? (M.runwayDays / 365).toFixed(1) + ' yr' : M.runwayDays >= 1 ? Math.round(M.runwayDays) + ' days' : (M.runwayDays * 24).toFixed(1) + ' h';
     $('mEpoch').textContent = M.epoch; $('mHype').textContent = T.hypeUsd ? '$' + T.hypeUsd.toFixed(2) : '—';
-    $('yApy').textContent = apyFmt(M.apy);
+    fitApy($('yApy'), M.apy);
     const roi = (d) => Math.pow(1 + M.rate, (d * 86400) / M.rebaseSec) - 1;
-    $('yRoi5').textContent = pct(roi(5)); $('yRoi7').textContent = pct(roi(7)); $('yRoi30').textContent = pct(roi(30)); $('yRoi1y').textContent = apyFmt(M.apy);
+    $('yRoi5').textContent = pct(roi(5)); $('yRoi7').textContent = pct(roi(7)); $('yRoi30').textContent = pct(roi(30)); fitApy($('yRoi1y'), M.apy);
     if (M.leaderboard && M.leaderboard.length) { $('lbPanel').style.display = 'block'; $('lbRows').innerHTML = M.leaderboard.map((b, i) => `<div class="row"><span><span class="rk">${i + 1}</span> <b class="mono">${b.wallet}</b></span><span><b class="tl">${tok(b.staked)} sISLE</b> <span class="mut">· ${pct(b.share)}</span></span></div>`).join(''); }
     $('stBar').style.width = Math.min(100, M.stakingRatio * 100).toFixed(2) + '%'; $('stRatioLbl').textContent = pct(M.stakingRatio) + ' staked';
     if (M.tape && M.tape.length) { const ago = (t) => { const s = Math.max(1, (Date.now() - t) / 1000); return s < 60 ? Math.floor(s) + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : Math.floor(s / 3600) + 'h'; };

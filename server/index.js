@@ -34,13 +34,13 @@ async function rpc(method, params) {
   const r = await fetch(RPC_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
   const j = await r.json(); if (j.error) throw new Error(j.error.message); return j.result;
 }
-const REBASE_SEC = +(process.env.REBASE_SEC || 300);           // epoch length (5 min)
+const REBASE_SEC = +(process.env.REBASE_SEC || 3600);          // epoch length (1 hour)
 // Dynamic APY (OHM-style reflexive emissions): rich when the pool is small, decaying as it fills.
 // apy = APY_MIN + (APY_MAX - APY_MIN) * HALF / (HALF + totalStaked)
 // => empty pool ≈ APY_MAX; at HALF staked it's the midpoint; large pool → APY_MIN.
-const APY_MAX = +(process.env.APY_MAX || 50000);   // ceiling, near-empty pool
-const APY_MIN = +(process.env.APY_MIN || 6000);    // floor, deep pool
-const APY_HALF = +(process.env.APY_HALF || 4e6);   // staked $ISLE at the halfway point
+const APY_MAX = +(process.env.APY_MAX || 500000);   // ceiling, near-empty pool
+const APY_MIN = +(process.env.APY_MIN || 25000);    // floor, deep pool
+const APY_HALF = +(process.env.APY_HALF || 1e8);   // staked $ISLE at the halfway point
 const APY_TARGET = APY_MAX;                          // legacy alias (banner copy / startup log)
 // 24-HOUR APY BOOST: while active, APY is floored at BOOST_APY (old-school ponzi numbers).
 // Arm it by setting BOOST_UNTIL to a unix-ms timestamp (or BOOST_HOURS from boot); off by default.
@@ -92,12 +92,14 @@ function poolStaked() { return db.totalAgons * db.index; }   // the sISLE ledger
 // boost window: env-armed, or persisted in the ledger once armed via admin
 function boostUntil() { return Math.max(BOOST_UNTIL_ENV, db.boostUntil || 0, BOOST_HOURS > 0 ? BOOT_TS + BOOST_HOURS * 3600e3 : 0); }
 function boostActive() { return Date.now() < boostUntil(); }
-const FIXED_APY = +(process.env.FIXED_APY || 250000);  // pin the displayed/emission APY; set 0 to use dynamic
+const FIXED_APY = +(process.env.FIXED_APY || 0);  // pin the APY to one number; 0 = it follows the staked supply
+const fixedApy = () => (db.fixedApy != null ? +db.fixedApy : FIXED_APY);
+const boostApy = () => (db.boostApy > 0 ? +db.boostApy : BOOST_APY);   // a boost can carry its own APY
 function currentApy(ts) {
-  if (FIXED_APY > 0) return boostActive() ? Math.max(FIXED_APY, BOOST_APY) : FIXED_APY;
+  if (fixedApy() > 0) return boostActive() ? Math.max(fixedApy(), boostApy()) : fixedApy();
   const s = ts == null ? poolStaked() : ts;
   const base = APY_MIN + (APY_MAX - APY_MIN) * (APY_HALF / (APY_HALF + Math.max(0, s)));
-  return boostActive() ? Math.max(base, BOOST_APY) : base;
+  return boostActive() ? Math.max(base, boostApy()) : base;
 }
 function currentRate(ts) { return Math.pow(1 + currentApy(ts) / 100, 1 / REBASES_YR) - 1; }
 const BONDS = [
@@ -155,7 +157,8 @@ function metrics() {
     runwayDays: runway, rebaseSec: REBASE_SEC, nextRebaseIn: Math.max(0, REBASE_SEC - (Date.now() - db.lastRebase) / 1000),
     bonds: BONDS.map((b) => ({ id: b.id, name: b.name, discount: b.discount, vestDays: b.vestDays, price: TOKEN_PRICE * (1 - b.discount), asset: b.asset, dec: b.dec, min: b.min, assetUsd: b.id === 'usdc' ? 1 : HYPE_USD })),
     leaderboard, stakers: leaderboard.length, paused: PAUSED, mint: ISLE_MINT, tape: db.tape.slice(0, 12),
-    boost: boostActive() ? { apy: BOOST_APY, until: boostUntil(), secondsLeft: Math.ceil((boostUntil() - Date.now()) / 1000) } : null,
+    apyModel: fixedApy() > 0 ? { mode: 'fixed', apy: fixedApy() } : { mode: 'dynamic', max: APY_MAX, min: APY_MIN, halfStaked: APY_HALF },
+    boost: boostActive() ? { apy: boostApy(), until: boostUntil(), secondsLeft: Math.ceil((boostUntil() - Date.now()) / 1000) } : null,
   };
 }
 function account(addr) {
@@ -246,12 +249,18 @@ http.createServer(async (req, res) => {
   // unstake = join the withdrawal queue; payouts are sent manually from the treasury wallet.
   if (req.method === 'POST' && u === '/api/unstake') { const d = await body(req); if (!isWallet(d.wallet || '')) return json(res, 200, { error: 'bad wallet' }); const w = W(d.wallet); const lockLeft = Math.ceil(((w.lockUntil || 0) - Date.now()) / 1000); if (lockLeft > 0) return json(res, 200, { error: 'staked positions are locked for ' + Math.round(LOCK_SEC / 60) + ' min — ' + Math.ceil(lockLeft / 60) + ' min left' }); const idx = liveIndex(); const have = stakedOf(w, idx); const amt = Math.max(0, Math.min(+d.amount || 0, have)); if (amt <= 0) return json(res, 200, { error: 'nothing staked' }); const ag = amt / idx; w.agons = Math.max(0, w.agons - ag); db.totalAgons = Math.max(0, db.totalAgons - ag); db.withdrawals.push({ wallet: d.wallet, amount: +amt.toFixed(4), t: Date.now(), status: 'pending' }); tapePush('unstake', d.wallet, amt); save(); return json(res, 200, { ok: true, queued: +amt.toFixed(4), ...account(d.wallet) }); }
   // operator: arm/clear the 24-hour APY boost (requires ADMIN_KEY). ?hours=24 arms it, ?off=1 clears.
+  if (u === '/api/admin/apy') {   // ?fixed=250000 pins the base APY, ?fixed=0 lets it follow the staked supply
+    const q = new URL(req.url, 'http://x').searchParams; if (!ADMIN_KEY || q.get('key') !== ADMIN_KEY) return json(res, 403, { error: 'nope' });
+    const fx = +q.get('fixed'); if (!(fx >= 0 && fx < 1e60)) return json(res, 400, { error: 'fixed must be 0 or a positive number' });
+    db.fixedApy = fx; save(); return json(res, 200, { ok: true, mode: fx > 0 ? 'fixed' : 'dynamic', apy: currentApy() });
+  }
   if (u === '/api/admin/boost') {
     const q = new URL(req.url, 'http://x').searchParams; if (!ADMIN_KEY || q.get('key') !== ADMIN_KEY) return json(res, 403, { error: 'nope' });
-    if (q.get('off')) { db.boostUntil = 0; save(); return json(res, 200, { ok: true, boost: null }); }
-    const hours = Math.max(0, +q.get('hours') || 24);
-    db.boostUntil = Date.now() + hours * 3600e3; save();
-    return json(res, 200, { ok: true, boostApy: BOOST_APY, until: db.boostUntil, hours });
+    if (q.get('off')) { db.boostUntil = 0; db.boostApy = 0; save(); return json(res, 200, { ok: true, boost: null }); }
+    const hours = Math.max(0, +q.get('hours') || 24), apy = +q.get('apy');
+    if (q.get('apy') != null && !(apy > 0 && apy < 1e60)) return json(res, 400, { error: 'apy must be a positive number' });
+    db.boostApy = apy > 0 ? apy : 0; db.boostUntil = Date.now() + hours * 3600e3; save();
+    return json(res, 200, { ok: true, boostApy: boostApy(), until: db.boostUntil, hours });
   }
   // operator export: who is owed what (requires ADMIN_KEY env)
   if (u === '/api/withdrawals') { const q = new URL(req.url, 'http://x').searchParams; if (!ADMIN_KEY || q.get('key') !== ADMIN_KEY) return json(res, 403, { error: 'nope' }); return json(res, 200, { treasury: TREASURY_WALLET, pending: db.withdrawals.filter((x) => x.status === 'pending'), all: db.withdrawals }); }

@@ -56,7 +56,7 @@ h2{font:800 clamp(30px,4.2vw,52px)/1.04 var(--sans);letter-spacing:-.035em;margi
     <p class="lede">ISLE is an OHM-style <b>(3,3)</b> reserve for Hyperliquid's L2. <b>Stake</b> to compound every epoch. <b>Bond</b> HYPE or USDC to buy ISLE below market and grow the treasury that backs it. Every bond is a real payment, read off the chain before anything is credited.</p>
     <div class="cta"><a class="btn primary" href="/app#bond">Bond HYPE →</a><a class="btn ghost" href="/app">Open the app</a></div></div>
   <div class="term reveal in"><div class="th"><span>ISLE · staking</span><span id="tEpoch">epoch —</span></div>
-    <div class="big" id="tApy">—</div><div class="th" style="text-transform:none;letter-spacing:0;font-size:12.5px"><span>APY · compounding every <span id="tReb">5</span> min</span></div>
+    <div class="big" id="tApy">—</div><div class="th" style="text-transform:none;letter-spacing:0;font-size:12.5px"><span>APY · compounding every <span id="tReb">60</span> min</span></div>
     <div style="margin-top:16px"><div class="kv"><span>Next rebase</span><b id="tNext">—</b></div><div class="kv"><span>Index</span><b id="tIdx">—</b></div><div class="kv"><span>Treasury</span><b id="tTre">—</b></div><div class="kv"><span>HYPE</span><b id="tHype">—</b></div><div class="kv"><span>Best bond</span><b class="up" id="tBond">—</b></div></div></div>
 </div></section>
 
@@ -67,7 +67,7 @@ h2{font:800 clamp(30px,4.2vw,52px)/1.04 var(--sans);letter-spacing:-.035em;margi
 <section class="s" id="how"><div class="wrap">
   <div class="kicker reveal">How it works</div><h2 class="reveal">Three moves. <em>One flywheel.</em></h2><p class="sub reveal">OHM proved the model: a treasury that only grows, a token backed by what it holds, and stakers paid in the protocol's own supply. ISLE brings it to the chain where the traders already are.</p>
   <div class="three">
-    <div class="step reveal"><div class="ic">01</div><div class="n">STAKE</div><h3>Compound every epoch</h3><p>Stake ISLE, receive sISLE. Every five minutes the index steps up and your sISLE balance grows with it. Unstake any time after the lock; payouts go out from the treasury.</p></div>
+    <div class="step reveal"><div class="ic">01</div><div class="n">STAKE</div><h3>Compound every epoch</h3><p>Stake ISLE, receive sISLE. Every hour the index steps up and your sISLE balance grows with it. Unstake any time after the lock; payouts go out from the treasury.</p></div>
     <div class="step reveal"><div class="ic">02</div><div class="n">BOND</div><h3>Buy ISLE below market</h3><p>Pay HYPE, WHYPE or USDC to the treasury and receive ISLE at a 5–8% discount, vesting linearly over five days. Claim to your wallet or claim &amp; stake in one click.</p></div>
     <div class="step reveal"><div class="ic">03</div><div class="n">BACK</div><h3>A treasury you can read</h3><p>Every bond lands in one wallet on Elysium. Its HYPE and USDC balances are read from the chain every 30 seconds and shown live, so backing is a number anyone can check.</p></div>
   </div>
@@ -98,7 +98,7 @@ h2{font:800 clamp(30px,4.2vw,52px)/1.04 var(--sans);letter-spacing:-.035em;margi
     <div class="k">Gas</div><div class="me">HYPE, cents</div><div>ETH, dollars</div><div>ETH</div>
     <div class="k">Bond assets</div><div class="me">HYPE · WHYPE · USDC</div><div>DAI · FRAX · LP</div><div>uOHM-ETH</div>
     <div class="k">Bond verification</div><div class="me">receipt read on-chain</div><div>contract</div><div>ledger</div>
-    <div class="k">Rebase</div><div class="me">every 5 min</div><div>every 8 h</div><div>every 5 min</div>
+    <div class="k">Rebase</div><div class="me">every hour</div><div>every 8 h</div><div>every 5 min</div>
     <div class="k">Treasury view</div><div class="me">live wallet balances</div><div>dashboard</div><div>ledger figure</div>
   </div>
 </div></section>
@@ -136,7 +136,7 @@ h2{font:800 clamp(30px,4.2vw,52px)/1.04 var(--sans);letter-spacing:-.035em;margi
   async function load() {
     try { M = await (await fetch('/api/metrics')).json(); t0 = Date.now(); } catch (e) { return; }
     const T = M.treasuryOnchain || {};
-    $('tApy').textContent = Math.round(M.apy).toLocaleString() + '%'; $('tEpoch').textContent = 'epoch ' + M.epoch; $('tReb').textContent = Math.round(M.rebaseSec / 60);
+    { const el = $('tApy'), t = Math.round(M.apy).toLocaleString('en-US') + '%'; el.textContent = t; el.style.fontSize = t.length > 9 ? Math.max(13, Math.round(52 * 9 / t.length * 1.2)) + 'px' : ''; el.style.overflowWrap = 'anywhere'; el.style.lineHeight = t.length > 9 ? '1.15' : ''; } $('tEpoch').textContent = 'epoch ' + M.epoch; $('tReb').textContent = Math.round(M.rebaseSec / 60);
     $('tTre').textContent = money(M.treasury); $('tHype').textContent = T.hypeUsd ? '$' + T.hypeUsd.toFixed(2) : '—';
     const best = M.bonds.slice().sort((a, b) => b.discount - a.discount)[0]; $('tBond').textContent = best ? best.name + ' −' + (best.discount * 100).toFixed(1) + '%' : '—';
     $('sT').textContent = money(M.treasury); $('sP').textContent = '$' + px(M.price); $('sS').textContent = tok(M.totalStaked); $('sN').textContent = M.stakers || 0;
